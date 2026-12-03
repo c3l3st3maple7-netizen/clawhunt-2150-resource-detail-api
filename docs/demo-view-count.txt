@@ -1,0 +1,28 @@
+# Offline demo — view counter (deterministic, no server, no network, no Redis)
+
+Date (UTC): 2026-12-03
+Environment: Python 3.12.16, SQLite file in a temporary directory, clock frozen at
+2026-12-03 14:00 Asia/Shanghai and advanced by exactly one day between steps.
+
+$ python -m scripts.demo_view_count
+
+resource = res-published (org-alpha, live), viewer = member token-beta2 (org-beta)
+APP_TZ = Asia/Shanghai; the natural-day key is (actor, resource, local date)
+
+step                              local time         body view_count  stored view_count
+member-beta2  day 1  view #1      2026-12-03 14:00                 0                  1
+member-beta2  day 1  view #2      2026-12-03 14:00                 1                  1
+member-beta2  day 1  view #3      2026-12-03 14:00                 1                  1
+member-beta2  day 2  view #4      2026-12-04 14:00                 1                  2
+member-beta2  day 2  view #5      2026-12-04 14:00                 2                  2
+member-beta  day 2  view #1       2026-12-04 14:00                 2                  3
+
+stored counter after each request : [1, 1, 1, 2, 2, 3]
+expected                          : [1, 1, 1, 2, 2, 3]
+PASS: three same-day views by one member add exactly 1; the next natural day adds 1 more;
+      the body is built before the asynchronous increment (first view returns the old value).
+
+The SQL backend is the default (REDIS_URL unset). The second same-day view is refused by
+the composite primary key of resource_view_day, so the counter cannot increase twice; the
+next natural day starts a new key. tests/test_views.py asserts the same numbers, and
+docs/pg16-test-results.txt shows the PostgreSQL duplicate-key evidence.

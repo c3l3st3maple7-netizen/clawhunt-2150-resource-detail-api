@@ -1,0 +1,120 @@
+# Live PostgreSQL 16 verification
+
+Date (UTC): 2026-12-03
+Cluster: dedicated (private data directory and socket directory, port 55441) — no shared default
+port, so nothing else on the host is touched. Database: `poc_2150_recheck` (dropped/recreated per run).
+Server: `PostgreSQL 16.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit`
+Client deps: fresh virtualenv, `pip install -r requirements-dev.txt`
+(fastapi 0.165.1, SQLAlchemy 2.0.58, alembic 1.20.1, pydantic 2.14.4, psycopg 3.3.9,
+redis 8.2.0, pytest 9.2.0, httpx 0.29.0, fakeredis 2.41.0, ruff 0.17.6, mypy 2.4.1, uvicorn 0.55.0)
+
+## Alembic: upgrade → check → downgrade base → upgrade
+
+```
+$ DATABASE_URL=postgresql+psycopg://…@127.0.0.1:55441/poc_2150_recheck python -m alembic upgrade head
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_resource_detail, resource detail endpoint: organizations, members, resources, images,
+connect requests, daily view dedupe
+
+$ python -m alembic check
+No new upgrade operations detected.
+
+$ python -m alembic downgrade base
+INFO  [alembic.runtime.migration] Running downgrade 0001_resource_detail -> , resource detail endpoint: organizations, members, resources, images,
+connect requests, daily view dedupe
+
+$ python -m alembic upgrade head
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_resource_detail, …
+```
+
+## Column types after the round-trip (information_schema)
+
+```
+resource.id              | character varying | 36      (UUID-shaped identifiers)
+resource.published_at    | timestamp with time zone
+resource.expire_at       | timestamp with time zone
+resource.tags            | jsonb
+resource_view_day.actor_key | character varying | 160  ('member:' + 36 / 'device:' + 128)
+resource_view_day.view_day  | date
+resource_view_day PK     | PRIMARY KEY (resource_id, actor_key, view_day)
+FK resource_view_day.resource_id -> resource.id ON DELETE CASCADE
+```
+
+## pytest against live PostgreSQL
+
+```
+collected 81 items
+
+tests/test_hardening.py ................                                 [ 19%]
+tests/test_images.py ..........                                          [ 32%]
+tests/test_migrations.py ....                                            [ 37%]
+tests/test_resource_detail.py ..................................         [ 79%]
+tests/test_views.py .................                                    [100%]
+
+======================== 81 passed, 1 warning in 22.75s ========================
+```
+
+(`test_sql_deduper_is_atomic_under_real_concurrency` runs only here: eight simultaneous first
+views of one resource produce exactly one increment.)
+
+## HTTP smoke — real uvicorn + httpx against the same database
+
+```
+PASS  AC1 five connect_state values over HTTP
+PASS  AC2 pending: 200+status for the owning enterprise, 404 for another
+PASS  whitelist fields, 6 signed 1-hour images, no contact data
+PASS  per-viewer response is Cache-Control: private, no-store with Vary
+PASS  AC3 three same-day views by one member -> stored view_count +1
+PASS  guest views dedupe by X-Device-Id (three requests, one count)
+PASS  five hidden causes return one identical 404 body
+PASS  site isolation: the member's site is authoritative, cross-site is 404
+PASS  OpenAPI documents exactly the contracted endpoint and enum
+PASS  demo helper endpoints are absent when DEMO_ROUTES is off
+PASS  demo: connect request 201 then idempotent 200; requested carries my_request_id
+PASS  Redis backend over TCP: resource-view:2026-12-03:res-published members=['device:redis-smoke'] ttl=3801
+
+12 HTTP smoke checks passed
+```
+
+## Dedupe proof from the PostgreSQL log
+
+The second view of the same actor/day is rejected by the primary key, so the counter cannot
+increase twice:
+
+```
+ERROR:  duplicate key value violates unique constraint "pk_resource_view_day"
+DETAIL:  Key (resource_id, actor_key, view_day)=(res-published, member:member-beta2, 2026-12-03) already exists.
+ERROR:  duplicate key value violates unique constraint "pk_resource_view_day"
+DETAIL:  Key (resource_id, actor_key, view_day)=(res-published, device:guest-smoke, 2026-12-03) already exists.
+```
+
+## Redis backend
+
+The verification environment has no `redis-server` binary. The Redis dedupe path was therefore exercised over a
+real TCP socket with `fakeredis.TcpFakeServer` and the real `redis-py` client (MULTI/EXEC
+`SADD` + `EXPIRE`): the key `resource-view:2026-12-03:res-published` contained exactly
+`device:redis-smoke` and carried a TTL that ends just after local midnight. Replace
+`REDIS_URL` with a real instance in the target environment; the code path is unchanged.
+
+## Re-run on the delivered tree (2026-12-04 00:45 KST)
+
+Same commands, run again after the leak-test canaries were made runtime-assembled and the
+offline view-counter demo was added:
+
+```
+$ psql -tAc "select version()"
+PostgreSQL 16.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+$ python -m alembic upgrade head && python -m alembic check && python -m alembic downgrade base && python -m alembic upgrade head
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_resource_detail, resource detail endpoint: …
+No new upgrade operations detected.
+INFO  [alembic.runtime.migration] Running downgrade 0001_resource_detail -> , …
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_resource_detail, …
+$ APP_TEST_DATABASE_URL=postgresql+psycopg://… python -m pytest -q tests
+81 passed in 21.67s
+
+ERROR:  duplicate key value violates unique constraint "pk_resource_view_day"
+DETAIL:  Key (resource_id, actor_key, view_day)=(res-published, member:member-beta2, 2026-12-03) already exists.
+ERROR:  duplicate key value violates unique constraint "pk_resource_view_day"
+DETAIL:  Key (resource_id, actor_key, view_day)=(res-published, member:member-beta, 2026-12-03) already exists.
+```

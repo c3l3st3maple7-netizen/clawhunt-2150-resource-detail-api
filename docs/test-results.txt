@@ -1,0 +1,130 @@
+# Local verification — SQLite fast loop + static checks
+
+Date (UTC): 2026-12-03T15:43:53Z
+Python: Python 3.12.16
+pytest: pytest 9.2.0
+ruff: ruff 0.17.6
+mypy: mypy 2.4.1 (compiled: yes)
+Install: python3 -m venv .venv && pip install -r requirements-dev.txt
+
+$ python -m pytest -v
+/workspace/.local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /workspace/bounty-work/poc-2150
+configfile: pytest.ini
+testpaths: tests
+plugins: asyncio-1.5.0, anyio-4.16.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 81 items
+
+tests/test_hardening.py::test_image_limit_cannot_exceed_the_contract_cap PASSED [  1%]
+tests/test_hardening.py::test_logo_url_is_blanked_unless_http PASSED     [  2%]
+tests/test_hardening.py::test_description_keeps_full_text_and_newlines PASSED [  3%]
+tests/test_hardening.py::test_timestamps_are_utc_aware PASSED            [  4%]
+tests/test_hardening.py::test_signer_accepts_a_naive_utc_datetime PASSED [  6%]
+tests/test_hardening.py::test_database_stores_only_the_token_digest PASSED [  7%]
+tests/test_hardening.py::test_soft_deleted_member_is_treated_as_a_guest PASSED [  8%]
+tests/test_hardening.py::test_soft_deleted_connect_request_is_not_an_intent PASSED [  9%]
+tests/test_hardening.py::test_unknown_and_oversized_identifiers_are_plain_404 PASSED [ 11%]
+tests/test_hardening.py::test_404_never_creates_a_view_row PASSED        [ 12%]
+tests/test_hardening.py::test_response_is_not_cached_by_shared_proxies PASSED [ 13%]
+tests/test_hardening.py::test_demo_routes_are_off_by_default PASSED      [ 14%]
+tests/test_hardening.py::test_production_refuses_the_sample_image_secret PASSED [ 16%]
+tests/test_hardening.py::test_health_endpoint PASSED                     [ 17%]
+tests/test_hardening.py::test_openapi_documents_the_whitelist PASSED     [ 18%]
+tests/test_hardening.py::test_utcnow_helper_is_timezone_aware PASSED     [ 19%]
+tests/test_images.py::test_images_are_capped_at_six_in_stored_order PASSED [ 20%]
+tests/test_images.py::test_links_expire_in_one_hour_and_verify PASSED    [ 22%]
+tests/test_images.py::test_expired_link_fails_verification PASSED        [ 23%]
+tests/test_images.py::test_verification_without_an_explicit_clock_still_rejects_old_links PASSED [ 24%]
+tests/test_images.py::test_a_different_secret_cannot_forge_a_link PASSED [ 25%]
+tests/test_images.py::test_soft_deleted_image_is_not_signed PASSED       [ 27%]
+tests/test_images.py::test_unsafe_object_keys_never_appear PASSED        [ 28%]
+tests/test_images.py::test_image_limit_can_be_lowered_and_dedupes_and_skips_blanks PASSED [ 29%]
+tests/test_images.py::test_response_model_rejects_an_orm_object_and_unknown_fields PASSED [ 30%]
+tests/test_images.py::test_every_image_url_is_https_and_signature_hex PASSED [ 32%]
+tests/test_migrations.py::test_upgrade_downgrade_upgrade_on_a_real_database PASSED [ 33%]
+tests/test_migrations.py::test_head_is_single_and_matches_the_models PASSED [ 34%]
+tests/test_migrations.py::test_postgresql_16_ddl_is_generated_with_native_types PASSED [ 35%]
+tests/test_migrations.py::test_models_and_migration_do_not_drift PASSED  [ 37%]
+tests/test_resource_detail.py::test_connect_state_can_connect PASSED     [ 38%]
+tests/test_resource_detail.py::test_connect_state_requested_carries_my_request_id PASSED [ 39%]
+tests/test_resource_detail.py::test_connect_state_own_resource PASSED    [ 40%]
+tests/test_resource_detail.py::test_connect_state_need_auth_without_token PASSED [ 41%]
+tests/test_resource_detail.py::test_connect_state_closed_for_own_offline_row PASSED [ 43%]
+tests/test_resource_detail.py::test_all_five_states_are_reachable PASSED [ 44%]
+tests/test_resource_detail.py::test_pending_resource_is_404_for_other_enterprise PASSED [ 45%]
+tests/test_resource_detail.py::test_pending_resource_is_404_for_guests PASSED [ 46%]
+tests/test_resource_detail.py::test_pending_resource_is_200_with_status_for_own_enterprise PASSED [ 48%]
+tests/test_resource_detail.py::test_offline_and_expired_are_404_for_others PASSED [ 49%]
+tests/test_resource_detail.py::test_offline_row_is_200_for_own_enterprise_with_status PASSED [ 50%]
+tests/test_resource_detail.py::test_rejected_row_returns_reason_only_to_owner PASSED [ 51%]
+tests/test_resource_detail.py::test_expired_row_keeps_published_status_for_owner_but_is_closed PASSED [ 53%]
+tests/test_resource_detail.py::test_draft_row_is_404_for_others_and_200_for_owner PASSED [ 54%]
+tests/test_resource_detail.py::test_expiry_boundary_is_inclusive PASSED  [ 55%]
+tests/test_resource_detail.py::test_deleted_row_is_404_even_for_owner PASSED [ 56%]
+tests/test_resource_detail.py::test_hidden_causes_are_indistinguishable PASSED [ 58%]
+tests/test_resource_detail.py::test_other_site_resource_is_404_on_default_site PASSED [ 59%]
+tests/test_resource_detail.py::test_site_header_selects_the_space PASSED [ 60%]
+tests/test_resource_detail.py::test_member_site_is_used_when_no_site_header_is_sent PASSED [ 61%]
+tests/test_resource_detail.py::test_inactive_member_is_treated_as_guest PASSED [ 62%]
+tests/test_resource_detail.py::test_connect_count_counts_active_requests_only PASSED [ 64%]
+tests/test_resource_detail.py::test_new_connect_request_increases_by_one_and_is_idempotent PASSED [ 65%]
+tests/test_resource_detail.py::test_repeat_request_reports_the_existing_request_status PASSED [ 66%]
+tests/test_resource_detail.py::test_own_member_cannot_create_a_request PASSED [ 67%]
+tests/test_resource_detail.py::test_guest_cannot_create_a_request PASSED [ 69%]
+tests/test_resource_detail.py::test_connect_request_on_closed_row_is_409 PASSED [ 70%]
+tests/test_resource_detail.py::test_latest_active_request_wins PASSED    [ 71%]
+tests/test_resource_detail.py::test_cancelled_request_falls_back_to_can_connect PASSED [ 72%]
+tests/test_resource_detail.py::test_publisher_resource_count_counts_live_rows_of_that_org PASSED [ 74%]
+tests/test_resource_detail.py::test_detail_document_has_no_contact_fields_or_patterns[token-alpha] PASSED [ 75%]
+tests/test_resource_detail.py::test_detail_document_has_no_contact_fields_or_patterns[token-beta] PASSED [ 76%]
+tests/test_resource_detail.py::test_detail_document_has_no_contact_fields_or_patterns[None] PASSED [ 77%]
+tests/test_resource_detail.py::test_status_and_reject_reason_are_null_outside_the_owner PASSED [ 79%]
+tests/test_views.py::test_first_response_is_built_before_the_async_increment PASSED [ 80%]
+tests/test_views.py::test_three_views_same_user_same_day_add_one PASSED  [ 81%]
+tests/test_views.py::test_another_user_adds_one_and_the_same_user_next_day_adds_another PASSED [ 82%]
+tests/test_views.py::test_guest_counts_by_device_id PASSED               [ 83%]
+tests/test_views.py::test_guest_without_device_id_is_not_counted PASSED  [ 85%]
+tests/test_views.py::test_malformed_device_id_is_not_counted PASSED      [ 86%]
+tests/test_views.py::test_longest_allowed_device_id_fits_the_actor_key_column PASSED [ 87%]
+tests/test_views.py::test_invalid_member_token_falls_back_to_device_dedupe PASSED [ 88%]
+tests/test_views.py::test_member_token_beats_device_id PASSED            [ 90%]
+tests/test_views.py::test_natural_day_boundary_is_asia_shanghai_not_utc PASSED [ 91%]
+tests/test_views.py::test_two_utc_days_inside_one_shanghai_day_count_once PASSED [ 92%]
+tests/test_views.py::test_hidden_rows_do_not_count_views PASSED          [ 93%]
+tests/test_views.py::test_actor_key_never_uses_ip_or_empty_identity PASSED [ 95%]
+tests/test_views.py::test_sql_deduper_returns_false_on_a_duplicate_insert PASSED [ 96%]
+tests/test_views.py::test_redis_deduper_counts_once_and_sets_a_ttl PASSED [ 97%]
+tests/test_views.py::test_redis_deduper_concurrent_bumps_count_once PASSED [ 98%]
+tests/test_views.py::test_sql_deduper_is_atomic_under_real_concurrency SKIPPED [100%]
+
+======================== 80 passed, 1 skipped in 13.36s ========================
+
+$ python -m ruff check app tests alembic scripts
+All checks passed!
+
+$ python -m mypy
+Success: no issues found in 10 source files
+
+$ python -m scripts.demo_view_count
+resource = res-published (org-alpha, live), viewer = member token-beta2 (org-beta)
+APP_TZ = Asia/Shanghai; the natural-day key is (actor, resource, local date)
+
+step                              local time         body view_count  stored view_count
+member-beta2  day 1  view #1      2026-12-03 14:00                 0                  1
+member-beta2  day 1  view #2      2026-12-03 14:00                 1                  1
+member-beta2  day 1  view #3      2026-12-03 14:00                 1                  1
+member-beta2  day 2  view #4      2026-12-04 14:00                 1                  2
+member-beta2  day 2  view #5      2026-12-04 14:00                 2                  2
+member-beta  day 2  view #1       2026-12-04 14:00                 2                  3
+
+stored counter after each request : [1, 1, 1, 2, 2, 3]
+expected                          : [1, 1, 1, 2, 2, 3]
+PASS: three same-day views by one member add exactly 1; the next natural day adds 1 more;
+      the body is built before the asynchronous increment (first view returns the old value).
